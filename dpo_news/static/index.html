@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPO News : fuites de données et cyberattaques en direct</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="entete">
+  <div class="cadre">
+    <h1><img class="pour-clair" src="/assets/logo.png" alt="DPO News"><img class="pour-sombre" src="/assets/logo-dark.png" alt="DPO News"></h1>
+    <p id="direct" class="direct" role="status"><span class="voyant"></span><span id="direct-texte">Connexion…</span></p>
+    <div class="segment" role="group" aria-label="Périmètre">
+      <button data-france="1" aria-pressed="true">France</button>
+      <button data-france="" aria-pressed="false">Monde</button>
+    </div>
+    <button id="theme" class="discret">Thème</button>
+  </div>
+</header>
+
+<main class="cadre">
+  <section class="indicateurs" id="indicateurs" aria-label="Chiffres des 30 derniers jours"></section>
+
+  <div class="colonnes">
+    <section class="fil" aria-label="Fil des incidents">
+      <div class="filtres">
+        <input id="q" type="search" placeholder="Organisation, sous-traitant, type de donnée…" aria-label="Rechercher" maxlength="100">
+        <div class="ligne">
+          <div class="segment" role="group" aria-label="Type">
+            <button data-genre="" aria-pressed="true">Tout</button>
+            <button data-genre="fuite" aria-pressed="false">Fuites</button>
+            <button data-genre="rancon" aria-pressed="false">Rançongiciels</button>
+            <button data-genre="article" aria-pressed="false">Presse</button>
+          </div>
+          <select id="jours" aria-label="Période">
+            <option value="0">Toutes les dates</option><option value="1">Depuis hier</option>
+            <option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option>
+          </select>
+          <select id="statut" aria-label="Statut">
+            <option value="">Tous les statuts</option><option value="confirmee">Confirmée</option>
+            <option value="revendiquee">Revendiquée</option><option value="douteuse">Non vérifiée</option>
+          </select>
+          <label class="case"><input type="checkbox" id="sensible"> Données sensibles</label>
+          <label class="case"><input type="checkbox" id="banque"> Secteur bancaire</label>
+        </div>
+      </div>
+      <p class="compte" id="compte" aria-live="polite"></p>
+      <button id="nouveautes" class="nouveautes" hidden></button>
+      <div id="liste"></div>
+      <button id="plus" class="plus" hidden>Afficher la suite</button>
+    </section>
+
+    <aside>
+      <section class="bloc">
+        <h2>Fuites confirmées par mois</h2>
+        <div id="mois" class="mois"></div>
+      </section>
+      <section class="bloc">
+        <h2>Données les plus touchées</h2>
+        <p class="note" id="types-note"></p>
+        <div id="types"></div>
+      </section>
+      <section class="bloc">
+        <h2>Groupes de rançongiciel actifs</h2>
+        <p class="note">Victimes revendiquées sur 90 jours</p>
+        <div id="groupes"></div>
+      </section>
+      <section class="bloc">
+        <h2>Sources</h2>
+        <ul id="sources" class="sources"></ul>
+      </section>
+    </aside>
+  </div>
+  <footer>
+    <p>« Revendiquée » signifie qu'un attaquant affirme avoir touché l'organisation : ce n'est pas une preuve. Reportez-vous toujours à la source.</p>
+  </footer>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

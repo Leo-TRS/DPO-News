@@ -8,6 +8,7 @@
 **Le dashboard de veille des DPO : toute l'actualité, seulement ce qui compte**
 
 ![Python](https://img.shields.io/badge/Python-3.11+-1D4ED8?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![RSS](https://img.shields.io/badge/RSS-feedparser-F26522?style=flat-square&logo=rss&logoColor=white)
 ![IA](https://img.shields.io/badge/IA-locale%20(Ollama)-1E3A5F?style=flat-square)
 ![Dashboard](https://img.shields.io/badge/Dashboard-web-1E3A5F?style=flat-square)
@@ -15,6 +16,7 @@
 ![Statut](https://img.shields.io/badge/Statut-En%20d%C3%A9veloppement-4A6FA5?style=flat-square)
 
 [Présentation](#présentation) ·
+[Installation](#installation) ·
 [Sources](#sources) ·
 [Filtrage](#filtrage) ·
 [Profils d'organisation](#profils-dorganisation) ·
@@ -37,7 +39,32 @@ L'outil tourne **24 h/24 sur un serveur auto-hébergé** : la veille se met à j
 
 ---
 
+## Installation
+
+Python 3.11 ou plus récent.
+
+```bash
+git clone https://github.com/Leo-TRS/DPO-News.git
+cd DPO-News
+pip install -r requirements.txt
+python -m dpo_news
+```
+
+Le dashboard est sur <http://127.0.0.1:8000>. La base se remplit au premier lancement, en une minute environ.
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `DPO_HOTE` | Adresse d'écoute (`0.0.0.0` pour ouvrir au réseau local ; il n'y a pas d'authentification) | `127.0.0.1` |
+| `DPO_PORT` | Port | `8000` |
+| `DPO_BASE` | Fichier SQLite | `data/dpo_news.db` |
+
+Tests : `python -m unittest discover -s tests`
+
+---
+
 ## Fonctionnement
+
+Le schéma décrit la cible. Le résumé par IA et Telegram ne sont pas encore branchés (voir la [feuille de route](#feuille-de-route)).
 
 ```mermaid
 flowchart LR
@@ -72,6 +99,21 @@ DPO News croise trois familles de sources, pour ne rien rater et recouper l'info
 | **Sites hackers et cybersécurité** | Fuites de données, cyberattaques, failles, rançongiciels : souvent les premiers à sortir l'information |
 | **Presse grand public** | Les affaires qui font l'actualité et leur retentissement auprès du public |
 | **Presse et sites spécialisés** | Analyse juridique, textes officiels, décisions des autorités (CNIL, CEPD) et des juridictions |
+
+---
+
+Sources connectées aujourd'hui :
+
+| Source | Contenu | Fréquence |
+|---|---|---|
+| [Bonjour la fuite](https://bonjourlafuite.eu.org/) | Fuites touchant la France : organisation, statut, données concernées, sous-traitant | 5 min |
+| [ransomware.live](https://www.ransomware.live) | Victimes revendiquées par les groupes de rançongiciel | 10 min |
+| [Have I Been Pwned](https://haveibeenpwned.com) | Fuites mondiales et nombre de comptes touchés | 1 h |
+| ZATAZ, Next, Le Monde Informatique | Presse francophone | 5 à 10 min |
+| BleepingComputer, The Record, The Hacker News, DataBreaches.net | Presse internationale | 5 à 10 min |
+| CERT-FR, CNIL | Alertes et actualités officielles | 15 min |
+
+Une revendication de rançongiciel est une affirmation de l'attaquant, pas une preuve : elle est toujours affichée comme telle. Ni les liens `.onion` ni les descriptifs rédigés par les attaquants ne sont conservés.
 
 ---
 
@@ -114,9 +156,12 @@ Le profil se règle une fois à l'installation et peut être ajusté à tout mom
 
 L'interface web où consulter la veille filtrée :
 
-- fil des actualités retenues, chacune avec son résumé, sa source et le lien vers l'article complet ;
-- filtres par thème (RGPD, sanctions, cybersécurité, IA), par type de source et par date ;
-- recherche par mot-clé.
+- **en direct** : les nouvelles fiches apparaissent sans recharger la page (Server-Sent Events) ;
+- **fil des incidents** par jour : fuites, rançongiciels et presse, avec statut (confirmée, revendiquée, non vérifiée), données touchées et lien vers la source ;
+- **filtres** : France ou monde, type, période, statut, données sensibles, secteur bancaire ;
+- **recherche** par organisation, sous-traitant, groupe ou type de donnée ;
+- **chiffres clés** : fuites par mois, données les plus touchées, groupes de rançongiciel actifs ;
+- **état des sources**, pour repérer un flux en panne.
 
 ---
 
@@ -146,14 +191,17 @@ L'avatar du bot est fourni dans [`assets/avatar.png`](assets/avatar.png) (512 ×
 
 - [x] Collecte des articles depuis les flux RSS
 - [x] Résumé des articles par une IA locale
-- [ ] Connexion des trois familles de sources (cybersécurité, grand public, spécialisées)
-- [ ] Filtre : suppression des doublons et sélection des actualités intéressantes
-- [ ] Profil banque (néobanque, établissement de paiement)
+- [x] Sources cybersécurité et spécialisées
+- [ ] Sources grand public
+- [x] Filtre : suppression des doublons et sélection des actualités intéressantes
+- [x] Filtre secteur bancaire
+- [ ] Profil banque complet (LCB-FT, DSP2, DORA, ACPR)
 - [ ] Profils d'organisation : filtre personnalisable pour d'autres secteurs
-- [ ] Stockage des articles et des résumés
-- [ ] Dashboard : fil d'actualité, filtres et recherche
+- [x] Stockage des articles et des incidents
+- [ ] Affichage des résumés IA dans le dashboard
+- [x] Dashboard temps réel : fil d'actualité, filtres et recherche
 - [ ] Notifications Telegram
-- [ ] Exécution planifiée (collecte automatique à intervalle régulier)
+- [x] Exécution planifiée (collecte automatique à intervalle régulier)
 - [ ] Déploiement 24 h/24 sur le serveur auto-hébergé
 
 ---
