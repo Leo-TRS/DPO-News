@@ -12,7 +12,7 @@
 <body>
 <header class="entete">
   <div class="cadre">
-    <h1><a href="/"><img class="pour-clair" src="/assets/logo.png" alt="DPO News"><img class="pour-sombre" src="/assets/logo-dark.png" alt="DPO News"></a></h1>
+    <h1><a href="/"><img src="/assets/logo-dark.png" alt="DPO News"></a></h1>
     <nav aria-label="Pages"><a href="/" aria-current="page">Fil</a><a href="/analyse">Analyse</a></nav>
     <p id="direct" class="direct" role="status"><span class="voyant"></span><span id="direct-texte">Connexion…</span></p>
     <div class="segment" role="group" aria-label="Périmètre">
@@ -23,9 +23,15 @@
   </div>
 </header>
 
-<main class="cadre">
-  <section class="indicateurs" id="indicateurs" aria-label="Chiffres des 30 derniers jours"></section>
+<div class="bandeau">
+  <section class="cadre indicateurs" id="indicateurs" aria-label="Chiffres des 30 derniers jours"></section>
+</div>
 
+<main class="cadre">
+  <section class="retenir" id="retenir" aria-labelledby="retenir-titre" hidden>
+    <h2 id="retenir-titre">À retenir : les dernières fuites les plus sensibles</h2>
+    <div id="retenir-cas"></div>
+  </section>
   <div class="colonnes">
     <section class="fil" aria-label="Fil des incidents">
       <div class="filtres">

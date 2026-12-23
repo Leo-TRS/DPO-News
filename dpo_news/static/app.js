@@ -18,15 +18,15 @@ function ficheHtml(f, neuve) {
   const corps = el("div", "corps", el("h3", "", f.genre === "article" ? lien(f.url, f.titre) : lienInterne(urlFiche(f.id), f.titre)));
   const details = [];
   if (f.genre === "rancon") {
-    if (f.groupe) details.push(`Groupe ${f.groupe}`);
+    if (f.groupe) details.push(el("span", "", "Groupe ", el("b", "", f.groupe)));
     if (f.secteur) details.push(f.secteur);
     if (f.pays && !etat.france) details.push(pays(f.pays));
   } else if (f.genre === "fuite") {
-    if (f.via) details.push(`Via ${f.via}`);
-    if (f.comptes) details.push(`${nombre(f.comptes)} comptes`);
+    if (f.via) details.push(el("span", "", "Via ", el("b", "", f.via)));
+    if (f.comptes) details.push(el("b", "", `${nombre(f.comptes)} comptes`));
   } else if (f.extrait) details.push(f.extrait);
-  if (details.length) corps.append(el("p", "detail", details.join(" · ")));
-  if (f.donnees.length) corps.append(el("ul", "donnees", ...f.donnees.map(d => el("li", SENSIBLE.test(d) ? "sensible" : "", d))));
+  if (details.length) corps.append(el("p", "detail", ...details.flatMap((d, i) => i ? [" · ", d] : [d])));
+  corps.append(...blocDonnees(f));
   if (f.aussi.length) {
     const p = el("p", "detail", "Aussi sur ");
     f.aussi.forEach((a, i) => p.append(i ? ", " : "", lien(a.url, a.source)));
@@ -39,7 +39,7 @@ function ficheHtml(f, neuve) {
     corps.append(p);
   }
   const statut = el("div", `statut ${f.statut || ""}`, STATUTS[f.statut], f.genre === "article" ? el("span", "", f.source) : "");
-  return el("article", `fiche ${f.genre}${neuve ? " neuve" : ""}`, genre, icone(f), corps, statut);
+  return el("article", `fiche ${f.genre}${f.genre === "fuite" && f.donnees.some(d => SENSIBLE.test(d)) ? " grave" : ""}${neuve ? " neuve" : ""}`, genre, icone(f), corps, statut);
 }
 
 function dessiner(neuves = new Set()) {
@@ -76,6 +76,21 @@ async function charger({ suite = false, direct = false } = {}) {
   }
 }
 
+// --- À retenir : dernières fuites sensibles, hors mots de passe chiffrés ou hachés (moins exploitables) ---
+const gravesDe = f => f.donnees.filter(d => SENSIBLE.test(d) && !/chiffr|hach|hash/i.test(d));
+async function retenir() {
+  const r = await api("fiches", { france: etat.france ? "true" : "", genre: "fuite", sensible: "true", limite: 40 });
+  const cas = r.fiches.filter(f => gravesDe(f).length).slice(0, 3);
+  $("retenir").hidden = !cas.length;
+  $("retenir-cas").replaceChildren(...cas.map(f => {
+    const graves = gravesDe(f);
+    return el("article", "cas", icone(f), el("div", "",
+      el("h3", "", lienInterne(urlFiche(f.id), f.titre)),
+      el("p", "grave-texte", graves.slice(0, 3).map((d, i) => i ? minuscule(propre(d)) : propre(d)).join(", ") + (graves.length > 3 ? ` et ${graves.length - 3} de plus` : "")),
+      el("p", "detail", nomJour(f.jour).replace(/^./, c => c.toUpperCase()), f.via ? ` · Via ${f.via}` : "")));
+  }));
+}
+
 // --- Panneau latéral ---
 function rangs(cible, lignes, titre = x => x.n) {
   const max = Math.max(1, ...lignes.map(l => l.n));
@@ -87,14 +102,19 @@ function rangs(cible, lignes, titre = x => x.n) {
   if (!lignes.length) $(cible).append(el("p", "note", "Aucune donnée sur la période."));
 }
 
+function ecart(n, avant) {
+  const p = Math.round(100 * (n - avant) / avant);
+  return p > 0 ? `▲ ${nombre(p)} % ` : p < 0 ? `▼ ${nombre(-p)} % ` : "Stable ";
+}
 async function statistiques() {
+  retenir().catch(() => {});
   const s = await api("statistiques", { france: etat.france ? "true" : "false" });
-  $("indicateurs").replaceChildren(...[["fuites", "Fuites confirmées"], ["sensibles", "Dont données sensibles"],
-    ["rancons", "Rançongiciels revendiqués"], ["banque", "Incidents secteur bancaire"]].map(([k, nom]) =>
-    el("div", "", el("div", "nom", nom), el("div", "valeur", nombre(s[k].valeur)),
-      el("div", "evolution", s[k].depuis
+  $("indicateurs").replaceChildren(...[["fuites", "Fuites confirmées", "c-fuite"], ["sensibles", "Dont données sensibles", "c-sensible"],
+    ["rancons", "Rançongiciels revendiqués", "c-rancon"], ["banque", "Incidents secteur bancaire", ""]].map(([k, nom, classe]) =>
+    el("div", classe, el("div", "nom", nom), el("div", "valeur", nombre(s[k].valeur)),
+      el("div", "evolution", !s[k].depuis && s[k].avant ? el("b", "", ecart(s[k].valeur, s[k].avant)) : "", s[k].depuis
         ? `depuis le ${new Date(s[k].depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, historique partiel`
-        : `sur 30 jours, ${nombre(s[k].avant)} les 30 précédents`))));
+        : `sur 30 jours, contre ${nombre(s[k].avant)} avant`))));
 
   const max = Math.max(1, ...s.mois.map(m => m.n)), pic = s.mois.findIndex(m => m.n === max);
   $("mois").replaceChildren(...s.mois.map((m, i) => {

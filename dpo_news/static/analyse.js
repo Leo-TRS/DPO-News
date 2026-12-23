@@ -87,7 +87,7 @@ function dessiner() {
     return { s, zone, boite: el("div", "petit", el("h3", "", s.nom, el("span", "", nombre(s.valeurs.reduce((a, b) => a + b, 0)))), zone) };
   });
   $("secteurs").replaceChildren(...boites.map(b => b.boite));
-  for (const { s, zone } of boites) courbes(zone, periodes, [{ ...s, classe: "s-directe" }], { hauteur: 120, mini: true, haut, titre: `${s.nom} : incidents par période` });
+  for (const { s, zone } of boites) courbes(zone, periodes, [{ ...s, classe: "s-secteur" }], { hauteur: 120, mini: true, haut, titre: `${s.nom} : incidents par période` });
 }
 
 async function charger() {

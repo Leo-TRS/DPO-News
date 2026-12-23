@@ -6,6 +6,16 @@ const CATEGORIES = { fuite: "Fuite", attaque: "Attaque", faille: "Faille", sanct
 const STATUTS = { confirmee: "✓ Confirmée", revendiquee: "⚠ Revendiquée", douteuse: "? Non vérifiée" };
 // Doit rester proche de _SENSIBLE dans filtre.py : sert seulement à surligner l'étiquette concernée.
 const SENSIBLE = /sant[ée]|m[ée]dica|handicap|biom[ée]tri|religi|syndical|politique|orientation sexuelle|sécurité sociale|\bnir\b|sécu\b|\biban\b|\brib\b|bancaire|carte (bleue|de cr[ée]dit)|mots? de passe|pi[èe]ces? d.identit|passeport|carte d.identit|revenus|solde|password|health|credit card|bank account|social security|government issued|passport|sexual|biometric/i;
+// Les données sensibles d'abord, en évidence ; le reste en texte simple.
+const minuscule = t => /^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t; // garde IBAN, SIRET…
+const propre = d => d.replace(/\s*\(?\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\u2640\u2642]*\)?/gu, "").trim() || d;
+function blocDonnees(f, max = 5) {
+  const graves = f.donnees.filter(d => SENSIBLE.test(d)), autres = f.donnees.filter(d => !SENSIBLE.test(d));
+  const bloc = [];
+  if (graves.length) bloc.push(el("ul", "donnees", ...graves.map(d => el("li", "sensible", propre(d)))));
+  if (autres.length) bloc.push(el("p", "courantes", autres.slice(0, max).map((d, i) => i ? minuscule(propre(d)) : propre(d)).join(", ") + (autres.length > max ? ` et ${autres.length - max} de plus` : "")));
+  return bloc;
+}
 const nombre = n => n.toLocaleString("fr-FR");
 const pays = (() => { const d = new Intl.DisplayNames("fr", { type: "region" }); return c => { try { return d.of(c); } catch { return c; } }; })();
 

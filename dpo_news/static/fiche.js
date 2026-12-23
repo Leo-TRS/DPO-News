@@ -16,7 +16,7 @@ function afficher(f) {
     el("div", "tete", icone(f), el("h1", "", f.titre)),
     el("p", "chapo", accroche, " ", el("strong", "", suite.join(" "))),
     el("dl", "faits", ...faits.map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", v)))),
-    section("Données concernées", f.donnees.length ? el("ul", "donnees", ...f.donnees.map(d => el("li", SENSIBLE.test(d) ? "sensible" : "", d))) : el("p", "", e.risques_note)),
+    section("Données concernées", ...(f.donnees.length ? blocDonnees(f, Infinity) : [el("p", "", e.risques_note)])),
   ];
   if (e.risques.length) page.push(section("Ce que risquent les personnes", el("dl", "risques", ...e.risques.map(r => el("div", "", el("dt", "", r.titre), el("dd", "", r.texte))))));
   if (e.gestes.length) page.push(section("Si vous êtes concerné", el("ul", "puces", ...e.gestes.map(g => el("li", "", g)),
