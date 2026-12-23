@@ -1,5 +1,6 @@
 """Stockage SQLite des fiches et requêtes du dashboard."""
 import json
+import re
 import sqlite3
 import threading
 from collections import Counter
@@ -7,25 +8,28 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .filtre import meme_sujet
+from .secteurs import ascii_
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS fiches (
   id TEXT PRIMARY KEY, genre TEXT NOT NULL, titre TEXT NOT NULL, url TEXT, source TEXT,
   publie TEXT NOT NULL, jour TEXT NOT NULL, vu TEXT NOT NULL,
   statut TEXT, categorie TEXT, extrait TEXT, donnees TEXT, via TEXT, groupe TEXT, secteur TEXT,
-  pays TEXT, comptes INTEGER, sensible INTEGER, banque INTEGER, doublon_de TEXT);
+  pays TEXT, comptes INTEGER, sensible INTEGER, banque INTEGER, doublon_de TEXT, site TEXT, sources TEXT);
+CREATE TABLE IF NOT EXISTS icones (cle TEXT PRIMARY KEY, image BLOB, type TEXT, vu INTEGER);
 CREATE INDEX IF NOT EXISTS i_jour ON fiches (jour);
 CREATE INDEX IF NOT EXISTS i_doublon ON fiches (doublon_de);
 """
 CHAMPS = ("id genre titre url source publie jour vu statut categorie extrait donnees via groupe secteur pays "
-          "comptes sensible banque doublon_de").split()
+          "comptes sensible banque doublon_de site sources").split()
 # Une source peut corriger une fiche (revendication confirmée, données ajoutées) sans effacer ce qu'elle ignore.
 MAJ = """ON CONFLICT(id) DO UPDATE SET titre=excluded.titre, statut=excluded.statut,
   url=CASE WHEN excluded.url LIKE 'https://bonjourlafuite.eu.org/%' THEN url ELSE excluded.url END,
   extrait=COALESCE(NULLIF(excluded.extrait,''), extrait), via=COALESCE(NULLIF(excluded.via,''), via),
   donnees=CASE WHEN excluded.donnees='[]' THEN donnees ELSE excluded.donnees END,
   secteur=COALESCE(NULLIF(excluded.secteur,''), secteur), pays=COALESCE(NULLIF(excluded.pays,''), pays),
-  comptes=COALESCE(excluded.comptes, comptes), sensible=MAX(sensible, excluded.sensible), banque=excluded.banque"""
+  sources=CASE WHEN length(excluded.sources)<length(COALESCE(sources,'')) THEN sources ELSE excluded.sources END,
+  site=COALESCE(NULLIF(excluded.site,''), site), comptes=COALESCE(excluded.comptes, comptes), sensible=MAX(sensible, excluded.sensible), banque=excluded.banque"""
 
 
 def jour_local(publie):
@@ -44,6 +48,9 @@ class Base:
         # LIKE de SQLite ignore la casse seulement en ASCII : « Île » doit trouver « île ».
         self.cx.create_function("contient", 2, lambda t, q: q in (t or "").casefold(), deterministic=True)
         self.cx.executescript(SCHEMA)
+        presentes = {c["name"] for c in self.cx.execute("PRAGMA table_info(fiches)")}
+        for colonne in {"site", "sources"} - presentes:  # base créée par une version plus ancienne
+            self.cx.execute(f"ALTER TABLE fiches ADD COLUMN {colonne} TEXT")
 
     def lire(self, sql, params=()):
         with self.verrou:
@@ -57,6 +64,7 @@ class Base:
             for f in fiches:
                 f = {**dict.fromkeys(CHAMPS), **f, "vu": maintenant, "jour": jour_local(f["publie"])}
                 f["donnees"] = json.dumps(f["donnees"] or [], ensure_ascii=False)
+                f["sources"] = json.dumps(f["sources"] or [], ensure_ascii=False)
                 f["sensible"], f["banque"] = int(bool(f["sensible"])), int(bool(f["banque"]))
                 if not self.cx.execute("SELECT 1 FROM fiches WHERE id=?", (f["id"],)).fetchone():
                     nouvelles += 1
@@ -94,10 +102,43 @@ class Base:
                 LIMIT ? OFFSET ?""", (*p, limite, debut))
         resultat = []
         for r in lignes:
-            f = dict(r, donnees=json.loads(r["donnees"]))
+            f = self._ouvrir(r)
             f["aussi"] = [dict(a) for a in self.lire("SELECT source, url FROM fiches WHERE doublon_de=?", (r["id"],))] if r["genre"] == "article" else []
             resultat.append(f)
         return {"total": total, "fiches": resultat}
+
+    @staticmethod
+    def _ouvrir(r):
+        return dict(r, donnees=json.loads(r["donnees"]), sources=json.loads(r["sources"] or "[]"))
+
+    def fiche(self, id_fiche):
+        """Une fiche avec ses articles de presse et ses incidents liés, ou None."""
+        lignes = self.lire("SELECT * FROM fiches WHERE id=? AND genre<>'article'", (id_fiche,))
+        if not lignes:
+            return None
+        f = self._ouvrir(lignes[0])
+        champ = "via" if f["via"] else "groupe"
+        f["liees"] = [dict(r) for r in self.lire(
+            f"SELECT id, titre, jour, genre FROM fiches WHERE {champ}=? AND titre<>? AND genre=? ORDER BY jour DESC, titre",
+            (f[champ], f["titre"], f["genre"]))] if f[champ] else []
+        f["autres"] = [dict(r) for r in self.lire(
+            "SELECT id, titre, jour, genre FROM fiches WHERE titre=? COLLATE NOCASE AND id<>? AND genre<>'article' ORDER BY jour DESC",
+            (f["titre"], f["id"]))]
+        f["presse"] = self._presse(f)
+        return f
+
+    def _presse(self, f):
+        """Articles dont le titre cite l'organisation ou son prestataire, à 45 jours près."""
+        organisation = re.sub(r"^(commune|ville|mairie) (de |du |des |d')", "", ascii_(f["titre"]), flags=re.I)
+        organisation = re.sub(r"^(www\.)?([a-z0-9-]{4,})\.[a-z]{2,4}$", r"\2", organisation, flags=re.I)  # isoskele.fr → isoskele
+        noms = [organisation, ascii_(f["via"] or "")]
+        # Un nom court est souvent un mot courant (Free, Quick) : on exige alors la même casse.
+        motifs = [re.compile(rf"(?<!\w){re.escape(n)}(?!\w)", re.I if len(n) > 5 else 0) for n in noms if len(n) > 2]
+        j = date.fromisoformat(f["jour"])
+        articles = self.lire("SELECT titre, url, source, jour, extrait FROM fiches WHERE genre='article' AND jour BETWEEN ? AND ? ORDER BY jour DESC",
+                             (str(j - timedelta(days=45)), str(j + timedelta(days=45))))
+        return [dict(a) for m in motifs[:1] for a in articles if m.search(ascii_(a["titre"]))][:6] or \
+               [dict(a) for m in motifs[1:] for a in articles if m.search(ascii_(a["titre"]))][:6]
 
     def statistiques(self, france=True):
         pays = "AND pays='FR'" if france else ""
@@ -110,6 +151,10 @@ class Base:
 
         def indicateur(condition):
             return {"valeur": compte(condition, 30, 0), "avant": compte(condition, 60, 30)}
+
+        # Hors de France, ransomware.live ne donne que les cas récents : pas de comparaison tant que l'historique manque.
+        premier = self.lire("SELECT MIN(jour) j FROM fiches WHERE genre='rancon' AND pays<>'FR'")[0]["j"]
+        partiel = premier if not france and premier and premier > str(auj - timedelta(days=60)) else None
 
         fuite = "genre='fuite' AND statut='confirmee'"
         if france:  # Have I Been Pwned reprend des fuites déjà recensées : ne pas les compter deux fois
@@ -130,8 +175,8 @@ class Base:
                                 GROUP BY groupe ORDER BY n DESC, nom LIMIT 6""", (depuis,))
         return {
             "fuites": indicateur(fuite), "sensibles": indicateur(fuite + " AND sensible=1"),
-            "rancons": indicateur("genre='rancon'"),
-            "banque": indicateur("genre<>'article' AND banque=1"),
+            "rancons": {**indicateur("genre='rancon'"), "depuis": partiel},
+            "banque": {**indicateur("genre<>'article' AND banque=1"), "depuis": partiel},
             "mois": [{"mois": x, "n": par_mois.get(x, 0)} for x in mois],
             "types": [{"nom": k, "n": n} for k, n in types.most_common(7)], "fuites_90j": n_fuites,
             "groupes": [dict(g) for g in groupes],

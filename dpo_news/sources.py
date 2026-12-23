@@ -1,7 +1,7 @@
 """Sources : téléchargement et conversion en fiches homogènes.
 
 Une fiche est un dict : id, genre (fuite | rancon | article), titre, url, source, publie,
-et selon le genre statut, donnees, via, groupe, secteur, pays, categorie, extrait, comptes.
+et selon le genre statut, donnees, via, groupe, secteur, pays, site, sources, categorie, extrait, comptes.
 """
 import base64
 import calendar
@@ -18,6 +18,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import feedparser
 
 from . import filtre
+from .secteurs import RANSOMWARE, secteur as deviner_secteur
 
 AGENT = "Mozilla/5.0 (compatible; DPO-News RSS reader)"
 TAILLE_MAX = 15_000_000
@@ -84,9 +85,20 @@ _PASTILLES = {"🟢": "confirmee", "🟠": "revendiquee", "🔴": "douteuse"}
 _STATUTS = {"confirmed": "confirmee", "claimed": "revendiquee", "untrusted": "douteuse"}
 
 
-def _fiche_blf(titre, date, statut, donnees, via="", sensible=False, preuve=""):
+def _fiche_blf(titre, date, statut, donnees, via="", sensible=False, liens=()):
     ancre = f"{BLF}#{quote(f'{titre}-{date}')}"
-    return dict(id=f"blf:{titre}-{date}", genre="fuite", titre=titre, url=preuve or ancre,
+    # Preuves citées par le site : communiqués, articles, ou capture du message envoyé aux clients.
+    sources = [{"nom": "Bonjour la fuite", "url": ancre}]
+    captures = 0
+    for lien in filter(None, map(lien_sur, liens)):
+        if lien.startswith(BLF):
+            captures += 1
+            sources.append({"nom": "Capture de l'avis" + (f" ({captures})" if captures > 1 else ""), "url": lien})
+        else:
+            sources.append({"nom": urlsplit(lien).hostname.removeprefix("www."), "url": lien})
+    externe = next((s["url"] for s in sources if not s["url"].startswith(BLF)), "")
+    return dict(id=f"blf:{titre}-{date}", genre="fuite", titre=titre, url=externe or ancre, sources=sources,
+                secteur=deviner_secteur(titre),
                 source="Bonjour la fuite", publie=date, statut=statut, donnees=donnees, via=via, pays="FR",
                 sensible=sensible or filtre.est_sensible(donnees), banque=filtre.est_banque(titre))
 
@@ -100,10 +112,8 @@ def lire_blf_page(contenu, source):
             continue
         donnees = [texte_brut(d) for d in re.findall(r'class="leak-data-tag">(.*?)</span>', bloc, re.S)]
         liens = [urljoin(BLF, html.unescape(u)) for u in re.findall(r'<a href="([^"#][^"]*)" target="_blank">', bloc)]
-        # De préférence un communiqué ou un article, sinon la fiche du site.
-        externe = next((lien_sur(u) for u in liens if not u.startswith(BLF) and lien_sur(u)), "")
         fiches.append(_fiche_blf(attr["title"], attr["date"], _STATUTS.get(attr.get("status"), "revendiquee"),
-                                 donnees, attr.get("subcontractor", ""), "sensitive" in attr.get("category", ""), externe))
+                                 donnees, attr.get("subcontractor", ""), "sensitive" in attr.get("category", ""), liens))
     if not fiches:
         raise ValueError("aucune fuite trouvée : la page a changé de structure")
     return fiches
@@ -138,13 +148,14 @@ def lire_ransomware(contenu, source):
             continue
         d = datetime.fromisoformat(vu)
         secteur = v.get("activity") or ""
-        secteur = "" if secteur in ("Not Found", "Other") else secteur
         cle = base64.b64encode(f"{nom}@{groupe}".encode()).decode()
         fiches.append(dict(
             id=f"rl:{groupe.lower()}:{nom.lower()}", genre="rancon", titre=nom,
             url=f"https://www.ransomware.live/id/{cle}", source="ransomware.live",
             publie=iso(d if d.tzinfo else d.replace(tzinfo=timezone.utc)), statut="revendiquee",
-            groupe=groupe, secteur=secteur, pays=(v.get("country") or "").upper(),
+            site=v.get("domain") or v.get("website") or "", groupe=groupe,
+            secteur=RANSOMWARE.get(secteur) or deviner_secteur(nom),
+            sources=[{"nom": "ransomware.live", "url": f"https://www.ransomware.live/id/{cle}"}], pays=(v.get("country") or "").upper(),
             banque=filtre.est_banque(nom, secteur)))
     return fiches
 
@@ -180,7 +191,9 @@ def lire_hibp(contenu, source):
             id=f"hibp:{b['Name']}", genre="fuite", titre=b["Title"],
             url=f"https://haveibeenpwned.com/Breach/{quote(b['Name'])}", source="Have I Been Pwned",
             publie=b["AddedDate"], statut="confirmee" if b["IsVerified"] else "douteuse",
-            donnees=donnees, comptes=b["PwnCount"],
+            donnees=donnees, comptes=b["PwnCount"], site=b.get("Domain", ""),
+            secteur=deviner_secteur(b["Title"]),
+            sources=[{"nom": "Have I Been Pwned", "url": f"https://haveibeenpwned.com/Breach/{quote(b['Name'])}"}],
             pays="FR" if b.get("Domain", "").endswith(".fr") else "",
             sensible=b.get("IsSensitive") or filtre.est_sensible(donnees),
             banque=filtre.est_banque(b["Title"])))
@@ -221,6 +234,7 @@ SOURCES = [
     Source("ransomware.live", "https://api.ransomware.live/v2/recentvictims", lire_ransomware, 10, False, "https://www.ransomware.live"),
     Source("Have I Been Pwned", "https://haveibeenpwned.com/api/v3/breaches", lire_hibp, 60, False, "https://haveibeenpwned.com"),
     Source("ZATAZ", "https://www.zataz.com/feed/", lire_rss, 5, site="https://www.zataz.com"),
+    Source("Cyberattaque.org", "https://www.cyberattaque.org/feed/", lire_rss, 10, site="https://www.cyberattaque.org"),
     Source("CERT-FR", "https://www.cert.ssi.gouv.fr/alerte/feed/", lire_rss, 15, site="https://www.cert.ssi.gouv.fr"),
     Source("CNIL", "https://www.cnil.fr/fr/rss.xml", lire_rss, 15, site="https://www.cnil.fr"),
     Source("Next", "https://next.ink/feed/", lire_rss, 10, site="https://next.ink"),

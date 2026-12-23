@@ -1,37 +1,6 @@
 "use strict";
-const $ = id => document.getElementById(id);
 const PAGE = 60;
 const etat = { france: "1", genre: "", jours: "0", statut: "", sensible: "", banque: "", q: "" };
-const GENRES = { fuite: "Fuite", rancon: "Rançongiciel" };
-const CATEGORIES = { fuite: "Fuite", attaque: "Attaque", faille: "Faille", sanction: "Sanction" };
-const STATUTS = { confirmee: "✓ Confirmée", revendiquee: "⚠ Revendiquée", douteuse: "? Non vérifiée" };
-// Doit rester proche de _SENSIBLE dans filtre.py : sert seulement à surligner l'étiquette concernée.
-const SENSIBLE = /sant[ée]|m[ée]dica|handicap|biom[ée]tri|religi|syndical|politique|orientation sexuelle|sécurité sociale|\bnir\b|sécu\b|\biban\b|\brib\b|bancaire|carte (bleue|de cr[ée]dit)|mots? de passe|pi[èe]ces? d.identit|passeport|carte d.identit|revenus|solde|password|health|credit card|bank account|social security|government issued|passport|sexual|biometric/i;
-const SECTEURS = { "Financial Services": "Finance", "Healthcare": "Santé", "Government & Defense": "Secteur public", "Education": "Éducation",
-  "Technology": "Technologie", "Manufacturing": "Industrie", "Professional Services": "Services aux entreprises", "Retail & E-Commerce": "Commerce",
-  "Transportation": "Transport", "Hospitality": "Hôtellerie et loisirs", "Energy & Utilities": "Énergie", "Agriculture and Food Production": "Agroalimentaire" };
-const nombre = n => n.toLocaleString("fr-FR");
-const pays = (() => { const d = new Intl.DisplayNames("fr", { type: "region" }); return c => { try { return d.of(c); } catch { return c; } }; })();
-
-// Tout le texte passe par textContent : les flux sont du contenu non fiable.
-function el(balise, classe, ...enfants) {
-  const e = document.createElement(balise);
-  if (classe) e.className = classe;
-  e.append(...enfants.filter(x => x !== null && x !== undefined && x !== ""));
-  return e;
-}
-function lien(url, texte) {
-  if (!/^https?:\/\//i.test(url || "")) return document.createTextNode(texte);
-  const a = el("a", "", texte);
-  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-  return a;
-}
-async function api(chemin, params = {}) {
-  const r = await fetch(`/api/${chemin}?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== ""))}`);
-  if (!r.ok) throw new Error(`Erreur ${r.status}`);
-  return r.json();
-}
-
 // --- Fil ---
 let affichees = [], total = 0, demande = 0;
 
@@ -46,11 +15,11 @@ function nomJour(j) {
 function ficheHtml(f, neuve) {
   const heure = f.publie.length > 10 ? new Date(f.publie).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   const genre = el("div", "genre", el("b", "", GENRES[f.genre] || CATEGORIES[f.categorie] || "Presse"), heure ? " " + heure : "");
-  const corps = el("div", "corps", el("h3", "", lien(f.url, f.titre)));
+  const corps = el("div", "corps", el("h3", "", f.genre === "article" ? lien(f.url, f.titre) : lienInterne(urlFiche(f.id), f.titre)));
   const details = [];
   if (f.genre === "rancon") {
     if (f.groupe) details.push(`Groupe ${f.groupe}`);
-    if (f.secteur) details.push(SECTEURS[f.secteur] || f.secteur);
+    if (f.secteur) details.push(f.secteur);
     if (f.pays && !etat.france) details.push(pays(f.pays));
   } else if (f.genre === "fuite") {
     if (f.via) details.push(`Via ${f.via}`);
@@ -63,8 +32,14 @@ function ficheHtml(f, neuve) {
     f.aussi.forEach((a, i) => p.append(i ? ", " : "", lien(a.url, a.source)));
     corps.append(p);
   }
-  const statut = el("div", `statut ${f.statut || ""}`, STATUTS[f.statut], el("span", "", f.source));
-  return el("article", `fiche ${f.genre}${neuve ? " neuve" : ""}`, genre, corps, statut);
+  if (f.genre !== "article") {
+    const p = el("p", "detail origine", f.sources.length > 1 ? "Sources : " : "Source : ");
+    f.sources.forEach((s, i) => p.append(i ? ", " : "", lien(s.url, s.nom)));
+    p.append(" · ", lienInterne(urlFiche(f.id), "Lire la fiche"));
+    corps.append(p);
+  }
+  const statut = el("div", `statut ${f.statut || ""}`, STATUTS[f.statut], f.genre === "article" ? el("span", "", f.source) : "");
+  return el("article", `fiche ${f.genre}${neuve ? " neuve" : ""}`, genre, icone(f), corps, statut);
 }
 
 function dessiner(neuves = new Set()) {
@@ -117,7 +92,9 @@ async function statistiques() {
   $("indicateurs").replaceChildren(...[["fuites", "Fuites confirmées"], ["sensibles", "Dont données sensibles"],
     ["rancons", "Rançongiciels revendiqués"], ["banque", "Incidents secteur bancaire"]].map(([k, nom]) =>
     el("div", "", el("div", "nom", nom), el("div", "valeur", nombre(s[k].valeur)),
-      el("div", "evolution", `sur 30 jours, ${nombre(s[k].avant)} les 30 précédents`))));
+      el("div", "evolution", s[k].depuis
+        ? `depuis le ${new Date(s[k].depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, historique partiel`
+        : `sur 30 jours, ${nombre(s[k].avant)} les 30 précédents`))));
 
   const max = Math.max(1, ...s.mois.map(m => m.n)), pic = s.mois.findIndex(m => m.n === max);
   $("mois").replaceChildren(...s.mois.map((m, i) => {
@@ -167,12 +144,6 @@ let attente;
 $("q").addEventListener("input", e => { clearTimeout(attente); attente = setTimeout(() => { etat.q = e.target.value.trim(); charger(); }, 250); });
 $("plus").addEventListener("click", () => charger({ suite: true }));
 $("nouveautes").addEventListener("click", () => { scrollTo({ top: 0 }); charger({ direct: true }); });
-$("theme").addEventListener("click", () => {
-  const r = document.documentElement;
-  r.dataset.theme = r.dataset.theme === "sombre" ? "clair" : "sombre";
-  try { localStorage.setItem("theme", r.dataset.theme); } catch {}
-});
-
 // --- Temps réel ---
 async function arrivage() {
   statistiques().catch(() => {});

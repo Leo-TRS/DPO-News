@@ -5,16 +5,20 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from .analyse import evolution
 from .base import Base
 from .collecteur import Collecteur
+from .explication import expliquer
+from .icones import Icones
 
 RACINE = Path(__file__).parent
 base = Base(os.environ.get("DPO_BASE", str(RACINE.parent / "data" / "dpo_news.db")))
 collecteur = Collecteur(base)
+icones = Icones(base)
 
 
 @asynccontextmanager
@@ -34,7 +38,7 @@ async def entetes(requete, suite):
     r.headers["Referrer-Policy"] = "no-referrer"
     if not requete.url.path.startswith(("/docs", "/openapi")):
         r.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
-    if not requete.url.path.startswith("/assets"):
+    if not requete.url.path.startswith(("/assets", "/api/icone")):
         r.headers["Cache-Control"] = "no-cache"
     return r
 
@@ -53,9 +57,31 @@ def statistiques(france: bool = True):
     return base.statistiques(france)
 
 
+@app.get("/api/analyse")
+def analyse(pas: Literal["mois", "semaine"] = "mois"):
+    return evolution(base, pas)
+
+
+@app.get("/api/fiche")
+def fiche(id: str = Query(max_length=1000)):
+    f = base.fiche(id)
+    if not f:
+        raise HTTPException(404, "Fiche introuvable")
+    return {**f, "explication": expliquer(f, f["liees"])}
+
+
 @app.get("/api/sources")
 def sources():
     return list(collecteur.etat.values())
+
+
+@app.get("/api/icone")
+def icone(id: str = Query(max_length=1000)):
+    """Icône d'une fiche connue. Vide (204) si aucune n'est sûre : la page affiche alors les initiales."""
+    trouvee = icones.obtenir(id)
+    if not trouvee:
+        return Response(status_code=204, headers={"Cache-Control": "no-cache"})
+    return Response(trouvee[0], media_type=trouvee[1], headers={"Cache-Control": "private, max-age=604800"})
 
 
 @app.get("/api/flux")
@@ -79,6 +105,16 @@ async def flux():
 @app.get("/", include_in_schema=False)
 def accueil():
     return FileResponse(RACINE / "static" / "index.html")
+
+
+@app.get("/analyse", include_in_schema=False)
+def page_analyse():
+    return FileResponse(RACINE / "static" / "analyse.html")
+
+
+@app.get("/fiche", include_in_schema=False)
+def page_fiche():
+    return FileResponse(RACINE / "static" / "fiche.html")
 
 
 app.mount("/static", StaticFiles(directory=RACINE / "static"))

@@ -12,7 +12,8 @@
 <body>
 <header class="entete">
   <div class="cadre">
-    <h1><img class="pour-clair" src="/assets/logo.png" alt="DPO News"><img class="pour-sombre" src="/assets/logo-dark.png" alt="DPO News"></h1>
+    <h1><a href="/"><img class="pour-clair" src="/assets/logo.png" alt="DPO News"><img class="pour-sombre" src="/assets/logo-dark.png" alt="DPO News"></a></h1>
+    <nav aria-label="Pages"><a href="/" aria-current="page">Fil</a><a href="/analyse">Analyse</a></nav>
     <p id="direct" class="direct" role="status"><span class="voyant"></span><span id="direct-texte">Connexion…</span></p>
     <div class="segment" role="group" aria-label="Périmètre">
       <button data-france="1" aria-pressed="true">France</button>
@@ -58,6 +59,7 @@
       <section class="bloc">
         <h2>Fuites confirmées par mois</h2>
         <div id="mois" class="mois"></div>
+        <p class="note"><a href="/analyse">Voir l'analyse par type et par secteur</a></p>
       </section>
       <section class="bloc">
         <h2>Données les plus touchées</h2>
@@ -79,6 +81,7 @@
     <p>« Revendiquée » signifie qu'un attaquant affirme avoir touché l'organisation : ce n'est pas une preuve. Reportez-vous toujours à la source.</p>
   </footer>
 </main>
+<script src="/static/commun.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

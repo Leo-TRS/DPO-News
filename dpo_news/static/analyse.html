@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse des cyberattaques en France : DPO News</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="entete">
+  <div class="cadre">
+    <p class="logo"><a href="/"><img class="pour-clair" src="/assets/logo.png" alt="DPO News"><img class="pour-sombre" src="/assets/logo-dark.png" alt="DPO News"></a></p>
+    <nav aria-label="Pages"><a href="/">Fil</a><a href="/analyse" aria-current="page">Analyse</a></nav>
+    <button id="theme" class="discret">Thème</button>
+  </div>
+</header>
+<main class="cadre analyse">
+  <h1>Évolution des cyberattaques en France</h1>
+  <div class="ligne">
+    <div class="segment" role="group" aria-label="Pas de temps">
+      <button data-pas="mois" aria-pressed="true">Par mois</button>
+      <button data-pas="semaine" aria-pressed="false">Par semaine</button>
+    </div>
+    <p class="note" id="portee"></p>
+  </div>
+  <div class="deux">
+    <section>
+      <h2>Fréquence et type d'incident</h2>
+      <p class="note" id="legende-types"></p>
+      <div id="types" class="graphe"></div>
+      <details><summary>Voir les chiffres</summary><div class="defile" id="table-types"></div></details>
+    </section>
+    <section class="constats"><h2>Ce que montrent les chiffres</h2><div id="constats"></div></section>
+  </div>
+  <section>
+    <h2>Par secteur</h2>
+    <p class="note" id="note-secteurs"></p>
+    <div id="secteurs" class="petits"></div>
+    <details><summary>Voir les chiffres</summary><div class="defile" id="table-secteurs"></div></details>
+  </section>
+  <footer>
+    <p>Méthode : fuites confirmées recensées par Bonjour la fuite et victimes françaises revendiquées sur ransomware.live. Ces chiffres suivent ce qui est rendu public, pas toutes les attaques. Une hausse peut aussi venir d'un meilleur recensement, et un même incident peut apparaître dans les deux sources. Le secteur est déduit du nom de l'organisation ou fourni par ransomware.live.</p>
+  </footer>
+</main>
+<script src="/static/commun.js"></script>
+<script src="/static/analyse.js"></script>
+</body>
+</html>

@@ -109,11 +109,15 @@ Sources connectées aujourd'hui :
 | [Bonjour la fuite](https://bonjourlafuite.eu.org/) | Fuites touchant la France : organisation, statut, données concernées, sous-traitant | 5 min |
 | [ransomware.live](https://www.ransomware.live) | Victimes revendiquées par les groupes de rançongiciel | 10 min |
 | [Have I Been Pwned](https://haveibeenpwned.com) | Fuites mondiales et nombre de comptes touchés | 1 h |
-| ZATAZ, Next, Le Monde Informatique | Presse francophone | 5 à 10 min |
+| [Cyberattaque.org](https://www.cyberattaque.org), ZATAZ, Next, Le Monde Informatique | Presse francophone | 5 à 10 min |
 | BleepingComputer, The Record, The Hacker News, DataBreaches.net | Presse internationale | 5 à 10 min |
 | CERT-FR, CNIL | Alertes et actualités officielles | 15 min |
 
 Une revendication de rançongiciel est une affirmation de l'attaquant, pas une preuve : elle est toujours affichée comme telle. Ni les liens `.onion` ni les descriptifs rédigés par les attaquants ne sont conservés.
+
+---
+
+Les **icônes des organisations** sont récupérées par le serveur puis gardées en base : le navigateur ne contacte aucun service tiers. Pour cela, le nom ou le site de l'organisation touchée, déjà public, est envoyé à l'annuaire Clearbit, à l'annuaire de l'administration (mairies) et aux services d'icônes de DuckDuckGo et de Google. Sans correspondance exacte, le dashboard affiche les initiales.
 
 ---
 
@@ -161,6 +165,8 @@ L'interface web où consulter la veille filtrée :
 - **filtres** : France ou monde, type, période, statut, données sensibles, secteur bancaire ;
 - **recherche** par organisation, sous-traitant, groupe ou type de donnée ;
 - **chiffres clés** : fuites par mois, données les plus touchées, groupes de rançongiciel actifs ;
+- **page Analyse** : évolution par mois ou par semaine de la fréquence, du type d'incident et des secteurs, avec des constats calculés sur les chiffres ;
+- **fiche explicative** par incident : faits, données concernées, risques pour les personnes, points à vérifier pour le DPO (RGPD, DORA), incidents liés, presse et sources ;
 - **état des sources**, pour repérer un flux en panne.
 
 ---
@@ -171,7 +177,7 @@ DPO News est conçu pour tourner **en continu, 24 h/24, sur un serveur auto-héb
 
 - la collecte se lance automatiquement à intervalle régulier ;
 - le dashboard reste accessible à tout moment ;
-- les articles et les résumés restent sur le serveur : aucune donnée ne part vers un service tiers, et le résumé par IA se fait localement.
+- les articles et les résumés restent sur le serveur : seuls les noms publics des organisations touchées sont envoyés à des services tiers, pour trouver leur icône, et le résumé par IA se fait localement.
 
 ---
 
@@ -201,6 +207,7 @@ L'avatar du bot est fourni dans [`assets/avatar.png`](assets/avatar.png) (512 ×
 - [ ] Affichage des résumés IA dans le dashboard
 - [x] Dashboard temps réel : fil d'actualité, filtres et recherche
 - [ ] Notifications Telegram
+- [x] Analyse des tendances et fiches explicatives
 - [x] Exécution planifiée (collecte automatique à intervalle régulier)
 - [ ] Déploiement 24 h/24 sur le serveur auto-hébergé
 
@@ -223,4 +230,4 @@ Le symbole représente un réseau de diffusion : l'actualité part d'une source 
 
 ## Avertissement
 
-Les résumés sont générés automatiquement et peuvent contenir des imprécisions. Ils ne constituent **pas un conseil juridique** : reportez-vous toujours à l'article source.
+Les résumés et les fiches explicatives sont générés automatiquement et peuvent contenir des imprécisions. Ils ne constituent **pas un conseil juridique** : reportez-vous toujours à l'article source.
