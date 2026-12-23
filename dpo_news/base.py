@@ -8,20 +8,22 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .filtre import meme_sujet
-from .secteurs import ascii_
+from .secteurs import ascii_, simplifier
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS fiches (
   id TEXT PRIMARY KEY, genre TEXT NOT NULL, titre TEXT NOT NULL, url TEXT, source TEXT,
   publie TEXT NOT NULL, jour TEXT NOT NULL, vu TEXT NOT NULL,
   statut TEXT, categorie TEXT, extrait TEXT, donnees TEXT, via TEXT, groupe TEXT, secteur TEXT,
-  pays TEXT, comptes INTEGER, sensible INTEGER, banque INTEGER, doublon_de TEXT, site TEXT, sources TEXT);
+  pays TEXT, comptes INTEGER, sensible INTEGER, banque INTEGER, doublon_de TEXT, site TEXT, sources TEXT, volume TEXT);
 CREATE TABLE IF NOT EXISTS icones (cle TEXT PRIMARY KEY, image BLOB, type TEXT, vu INTEGER);
+CREATE TABLE IF NOT EXISTS presentations (cle TEXT PRIMARY KEY, contenu TEXT, vu INTEGER);
+CREATE TABLE IF NOT EXISTS precisions (id TEXT PRIMARY KEY, contenu TEXT, vu INTEGER);
 CREATE INDEX IF NOT EXISTS i_jour ON fiches (jour);
 CREATE INDEX IF NOT EXISTS i_doublon ON fiches (doublon_de);
 """
 CHAMPS = ("id genre titre url source publie jour vu statut categorie extrait donnees via groupe secteur pays "
-          "comptes sensible banque doublon_de site sources").split()
+          "comptes sensible banque doublon_de site sources volume").split()
 # Une source peut corriger une fiche (revendication confirmée, données ajoutées) sans effacer ce qu'elle ignore.
 MAJ = """ON CONFLICT(id) DO UPDATE SET titre=excluded.titre, statut=excluded.statut,
   url=CASE WHEN excluded.url LIKE 'https://bonjourlafuite.eu.org/%' THEN url ELSE excluded.url END,
@@ -29,7 +31,7 @@ MAJ = """ON CONFLICT(id) DO UPDATE SET titre=excluded.titre, statut=excluded.sta
   donnees=CASE WHEN excluded.donnees='[]' THEN donnees ELSE excluded.donnees END,
   secteur=COALESCE(NULLIF(excluded.secteur,''), secteur), pays=COALESCE(NULLIF(excluded.pays,''), pays),
   sources=CASE WHEN length(excluded.sources)<length(COALESCE(sources,'')) THEN sources ELSE excluded.sources END,
-  site=COALESCE(NULLIF(excluded.site,''), site), comptes=COALESCE(excluded.comptes, comptes), sensible=MAX(sensible, excluded.sensible), banque=excluded.banque"""
+  volume=COALESCE(NULLIF(excluded.volume,''), volume), site=COALESCE(NULLIF(excluded.site,''), site), comptes=COALESCE(excluded.comptes, comptes), sensible=MAX(sensible, excluded.sensible), banque=excluded.banque"""
 
 
 def jour_local(publie):
@@ -49,7 +51,7 @@ class Base:
         self.cx.create_function("contient", 2, lambda t, q: q in (t or "").casefold(), deterministic=True)
         self.cx.executescript(SCHEMA)
         presentes = {c["name"] for c in self.cx.execute("PRAGMA table_info(fiches)")}
-        for colonne in {"site", "sources"} - presentes:  # base créée par une version plus ancienne
+        for colonne in {"site", "sources", "volume"} - presentes:  # base créée par une version plus ancienne
             self.cx.execute(f"ALTER TABLE fiches ADD COLUMN {colonne} TEXT")
 
     def lire(self, sql, params=()):
@@ -125,7 +127,23 @@ class Base:
             "SELECT id, titre, jour, genre FROM fiches WHERE titre=? COLLATE NOCASE AND id<>? AND genre<>'article' ORDER BY jour DESC",
             (f["titre"], f["id"]))]
         f["presse"] = self._presse(f)
+        f["societes"] = self._societes(f)
         return f
+
+    def _societes(self, f):
+        """Prestataire en cause et organisations touchées par lui, à 60 jours près."""
+        def cle(nom):
+            return re.sub(r"^groupe(?=.{4})", "", simplifier(nom))
+        j = date.fromisoformat(f["jour"])
+        proches = self.lire("SELECT id, titre, via, jour FROM fiches WHERE genre='fuite' AND via<>'' AND id<>? AND jour BETWEEN ? AND ? ORDER BY jour DESC, titre",
+                            (f["id"], str(j - timedelta(days=60)), str(j + timedelta(days=60))))
+        en_cause = f["via"] or f["titre"]  # la fiche peut être celle du prestataire lui-même
+        clients = {r["titre"]: dict(id=r["id"], titre=r["titre"], jour=r["jour"]) for r in reversed(proches) if cle(r["via"]) == cle(en_cause)}
+        clients.pop(f["titre"], None)
+        propre = next((r["id"] for r in self.lire("SELECT id, titre FROM fiches WHERE genre<>'article' AND jour BETWEEN ? AND ?",
+                       (str(j - timedelta(days=60)), str(j + timedelta(days=60)))) if cle(r["titre"]) == cle(f["via"])), "") if f["via"] else ""
+        return {"prestataire": f["via"] or (f["titre"] if clients else ""), "prestataire_id": propre, "est_prestataire": bool(clients) and not f["via"],
+                "clients": sorted(clients.values(), key=lambda c: (c["jour"], c["titre"]), reverse=True)}
 
     def _presse(self, f):
         """Articles dont le titre cite l'organisation ou son prestataire, à 45 jours près."""
@@ -137,7 +155,7 @@ class Base:
         j = date.fromisoformat(f["jour"])
         articles = self.lire("SELECT titre, url, source, jour, extrait FROM fiches WHERE genre='article' AND jour BETWEEN ? AND ? ORDER BY jour DESC",
                              (str(j - timedelta(days=45)), str(j + timedelta(days=45))))
-        return [dict(a) for m in motifs[:1] for a in articles if m.search(ascii_(a["titre"]))][:6] or \
+        return [dict(a, directe=True) for m in motifs[:1] for a in articles if m.search(ascii_(a["titre"]))][:6] or \
                [dict(a) for m in motifs[1:] for a in articles if m.search(ascii_(a["titre"]))][:6]
 
     def statistiques(self, france=True):

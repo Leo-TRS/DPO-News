@@ -23,7 +23,8 @@ function ficheHtml(f, neuve) {
     if (f.pays && !etat.france) details.push(pays(f.pays));
   } else if (f.genre === "fuite") {
     if (f.via) details.push(el("span", "", "Via ", el("b", "", f.via)));
-    if (f.comptes) details.push(el("b", "", `${nombre(f.comptes)} comptes`));
+    if (f.volume) details.push(el("b", "", f.volume));
+    else if (f.comptes) details.push(el("b", "", `${nombre(f.comptes)} comptes`));
   } else if (f.extrait) details.push(f.extrait);
   if (details.length) corps.append(el("p", "detail", ...details.flatMap((d, i) => i ? [" · ", d] : [d])));
   corps.append(...blocDonnees(f));

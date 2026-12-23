@@ -1,6 +1,7 @@
 """API et dashboard web."""
 import asyncio
 import os
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -13,17 +14,21 @@ from .analyse import evolution
 from .base import Base
 from .collecteur import Collecteur
 from .explication import expliquer
-from .icones import Icones
+from .icones import Icones, domaine
+from .precisions import obtenir as obtenir_precisions
+from .presentation import Presentations
 
 RACINE = Path(__file__).parent
 base = Base(os.environ.get("DPO_BASE", str(RACINE.parent / "data" / "dpo_news.db")))
 collecteur = Collecteur(base)
 icones = Icones(base)
+presentations = Presentations(base)
 
 
 @asynccontextmanager
 async def cycle(app):
     collecteur.demarrer()
+    threading.Thread(target=presentations.preparer, args=(collecteur.arret,), daemon=True).start()
     yield
     collecteur.arret.set()
 
@@ -64,10 +69,30 @@ def analyse(pas: Literal["mois", "semaine"] = "mois"):
 
 @app.get("/api/fiche")
 def fiche(id: str = Query(max_length=1000)):
+    f = _connue(id)
+    return {**f, "explication": expliquer(f, f["liees"])}
+
+
+def _connue(id):
     f = base.fiche(id)
     if not f:
         raise HTTPException(404, "Fiche introuvable")
-    return {**f, "explication": expliquer(f, f["liees"])}
+    return f
+
+
+@app.get("/api/presentation")
+def presentation(id: str = Query(max_length=1000), prestataire: bool = False):
+    """Qui est l'organisation touchée, ou son prestataire."""
+    f = _connue(id)
+    if prestataire:
+        return presentations.obtenir(f["via"]) if f["via"] else {"etat": "aucune"}
+    return presentations.obtenir(f["titre"], domaine(f["site"]))
+
+
+@app.get("/api/precisions")
+def precisions(id: str = Query(max_length=1000)):
+    """Volume, CNIL et plainte, d'après les pages citées en source."""
+    return obtenir_precisions(base, _connue(id))
 
 
 @app.get("/api/sources")

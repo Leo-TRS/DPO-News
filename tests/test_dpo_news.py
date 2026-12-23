@@ -2,7 +2,7 @@ import json
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from dpo_news import analyse, explication, filtre, icones, secteurs, sources
+from dpo_news import analyse, explication, filtre, icones, precisions, presentation, secteurs, sources, web
 from dpo_news.base import Base
 
 RSS = next(s for s in sources.SOURCES if s.nom == "ZATAZ")
@@ -10,6 +10,7 @@ AUJ = datetime.now().date().isoformat()
 
 PAGE = """<div class="timeline-entry even" data-category="leak,sensitive" data-status="claimed"
  data-title="L&#39;Orme" data-subcontractor="Weda" data-date="2026-01-02">
+ <div class="leak-volume blue"><i></i> 3.3 millions de clients </div>
  <span class="leak-data-tag">Adresse email</span><span class="leak-data-tag">Données de santé</span>
  <a href="img/x.png" target="_blank">Source</a><a href="https://exemple.fr/avis" target="_blank">Source</a></div>"""
 
@@ -31,6 +32,7 @@ class Sources(unittest.TestCase):
         self.assertEqual((f["titre"], f["statut"], f["via"], f["sensible"], f["url"]),
                          ("L'Orme", "revendiquee", "Weda", True, "https://exemple.fr/avis"))
         self.assertEqual([s["nom"] for s in f["sources"]], ["Bonjour la fuite", "Capture de l'avis", "exemple.fr"])
+        self.assertEqual(f["volume"], "3,3 millions de clients")
 
     def test_blf_page_modifiee_signalee(self):
         with self.assertRaises(ValueError):
@@ -190,6 +192,64 @@ class Fiche(unittest.TestCase):
         e = explication.expliquer(f, [])
         self.assertIn("ne prouve ni l'intrusion", " ".join(e["chapo"]))
         self.assertEqual(e["risques"], [])
+
+    def test_societes_liees(self):
+        b = base_vide(self)
+        vieux = (date.fromisoformat(AUJ) - timedelta(days=200)).isoformat()
+        b.ajouter([sources._fiche_blf("Emma", AUJ, "confirmee", [], "Softway"), sources._fiche_blf("Ikea", AUJ, "confirmee", [], "Softway"),
+                   sources._fiche_blf("Ancien", vieux, "confirmee", [], "Softway"), sources._fiche_blf("Groupe Softway", AUJ, "confirmee", [])])
+        s = b.fiche(f"blf:Emma-{AUJ}")["societes"]
+        self.assertEqual((s["prestataire"], [c["titre"] for c in s["clients"]]), ("Softway", ["Ikea"]))
+        self.assertEqual(s["prestataire_id"], f"blf:Groupe Softway-{AUJ}")
+        s = b.fiche(f"blf:Groupe Softway-{AUJ}")["societes"]
+        self.assertEqual((s["est_prestataire"], sorted(c["titre"] for c in s["clients"])), (True, ["Emma", "Ikea"]))
+
+
+class Precisions(unittest.TestCase):
+    def test_cnil(self):
+        for phrase, attendu in {
+            "CNIL et CERT-FR : violation notifiée le 18 décembre 2026 à 8h.": "cnil_oui",
+            "Conformément à la loi, la Commission nationale de l'informatique et des libertés (CNIL) a été notifiée.": "cnil_oui",
+            "Personne ne l'a déclarée, ni aux personnes concernées, ni à la CNIL.": "cnil_non",
+            "Vous pouvez introduire une réclamation auprès de la CNIL, qui sera informée.": None,
+            "L'article 33 laisse 72 heures à une entreprise pour notifier la violation à la CNIL.": None,
+            "Alliance a promis d'informer ses adhérents, sans dire si la CNIL a reçu une notification.": None,
+            "Il dit ignorer si la CNIL ou les investisseurs ont été prévenus.": None,
+            "Les clients ont été notifiés par nos équipes.": None}.items():
+            r = precisions.analyser([phrase])
+            self.assertEqual(next((c for c in r if c.startswith("cnil")), None), attendu, phrase)
+
+    def test_plainte_et_volume(self):
+        r = precisions.analyser(["Vous pouvez déposer plainte en ligne.", "L'éditeur compte 750 000 clients dans le monde.",
+                                 "M. Y a porté plainte contre Jean Z.", "Une plainte a été déposée.",
+                                 "Bourse Direct : les IBAN de 800 comptes exposés.", "La fuite de Tudigo concerne 433 490 contacts."], "Tudigo")
+        self.assertEqual((r["plainte"], r["nombre"]), ("Une plainte a été déposée.", "433 490 contacts"))
+
+    def test_adresses_internes_refusees(self):
+        for url in ("https://127.0.0.1/", "https://localhost/", "file:///c:/x", "https://exemple.fr:8000/", "http://exemple.fr/"):
+            with self.assertRaises(ValueError):
+                web.verifier(url)
+
+
+class Presentation(unittest.TestCase):
+    def test_page_au_nom_exact_d_une_organisation(self):
+        page = lambda titre, description, **k: dict(title=titre, description=description, extract="x", **k)
+        self.assertTrue(presentation.convient(page("Ikea", "chaîne de magasins d'ameublement"), "IKEA"))
+        self.assertTrue(presentation.convient(page("World Wide Web Consortium", "organisme de standardisation", alias=["W3C"]), "W3C"))
+        self.assertTrue(presentation.convient(page("Versailles", "ville et commune française"), "Versailles", commune=True))
+        self.assertFalse(presentation.convient(page("Effet Ikea", "biais cognitif"), "Ikea"))
+        self.assertFalse(presentation.convient(page("Fuli", "village au Cameroun"), "Fuli"))
+        self.assertFalse(presentation.convient(page("Emma", "prénom", pageprops={"disambiguation": ""}), "Emma"))
+
+    def test_texte_nettoye(self):
+        self.assertEqual(presentation.nettoyer("Versailles (/vɛʁ.saj/) est une commune française. Elle compte des habitants."),
+                         "Versailles est une commune française. Elle compte des habitants.")
+        self.assertTrue(presentation.nettoyer("Speedo International Ltd. est un fabricant.").endswith("fabricant."))
+
+    def test_description_de_site(self):
+        longue = "Fabricant français de matelas livrés à domicile depuis 2015."
+        self.assertEqual(presentation.lire_site(f'<meta name="description" content="{longue}">'), longue)
+        self.assertEqual(presentation.lire_site('<meta name="description" content="Just a moment... please wait while we check your browser">'), "")
 
 
 if __name__ == "__main__":

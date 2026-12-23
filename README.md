@@ -119,6 +119,8 @@ Une revendication de rançongiciel est une affirmation de l'attaquant, pas une p
 
 Les **icônes des organisations** sont récupérées par le serveur puis gardées en base : le navigateur ne contacte aucun service tiers. Pour cela, le nom ou le site de l'organisation touchée, déjà public, est envoyé à l'annuaire Clearbit, à l'annuaire de l'administration (mairies) et aux services d'icônes de DuckDuckGo et de Google. Sans correspondance exacte, le dashboard affiche les initiales.
 
+Les **présentations** viennent de Wikipédia et Wikidata, seulement si le nom correspond exactement à une organisation, sinon du site officiel. Le volume, la CNIL et la plainte sont cherchés dans les pages citées en source. Quand rien n'est trouvé, la fiche écrit « Non indiqué » : cela ne veut pas dire que rien n'a été fait.
+
 ---
 
 ## Filtrage
@@ -166,7 +168,7 @@ L'interface web où consulter la veille filtrée :
 - **recherche** par organisation, sous-traitant, groupe ou type de donnée ;
 - **chiffres clés** : fuites par mois, données les plus touchées, groupes de rançongiciel actifs ;
 - **page Analyse** : évolution par mois ou par semaine de la fréquence, du type d'incident et des secteurs, avec des constats calculés sur les chiffres ;
-- **fiche explicative** par incident : faits, données concernées, risques pour les personnes, points à vérifier pour le DPO (RGPD, DORA), incidents liés, presse et sources ;
+- **fiche explicative** par incident : présentation de l'organisation et de son prestataire, types de données, volume, notification à la CNIL et plainte (avec la phrase citée et son lien), sociétés potentiellement touchées et leur rôle probable, risques, points à vérifier pour le DPO (RGPD, DORA), presse et sources ;
 - **état des sources**, pour repérer un flux en panne.
 
 ---

@@ -85,7 +85,7 @@ _PASTILLES = {"🟢": "confirmee", "🟠": "revendiquee", "🔴": "douteuse"}
 _STATUTS = {"confirmed": "confirmee", "claimed": "revendiquee", "untrusted": "douteuse"}
 
 
-def _fiche_blf(titre, date, statut, donnees, via="", sensible=False, liens=()):
+def _fiche_blf(titre, date, statut, donnees, via="", sensible=False, liens=(), volume=""):
     ancre = f"{BLF}#{quote(f'{titre}-{date}')}"
     # Preuves citées par le site : communiqués, articles, ou capture du message envoyé aux clients.
     sources = [{"nom": "Bonjour la fuite", "url": ancre}]
@@ -99,7 +99,7 @@ def _fiche_blf(titre, date, statut, donnees, via="", sensible=False, liens=()):
     externe = next((s["url"] for s in sources if not s["url"].startswith(BLF)), "")
     return dict(id=f"blf:{titre}-{date}", genre="fuite", titre=titre, url=externe or ancre, sources=sources,
                 secteur=deviner_secteur(titre),
-                source="Bonjour la fuite", publie=date, statut=statut, donnees=donnees, via=via, pays="FR",
+                source="Bonjour la fuite", publie=date, statut=statut, volume=volume, donnees=donnees, via=via, pays="FR",
                 sensible=sensible or filtre.est_sensible(donnees), banque=filtre.est_banque(titre))
 
 
@@ -112,8 +112,11 @@ def lire_blf_page(contenu, source):
             continue
         donnees = [texte_brut(d) for d in re.findall(r'class="leak-data-tag">(.*?)</span>', bloc, re.S)]
         liens = [urljoin(BLF, html.unescape(u)) for u in re.findall(r'<a href="([^"#][^"]*)" target="_blank">', bloc)]
+        m = re.search(r'class="leak-volume[^>]*>(.*?)</div>', bloc, re.S)
+        volume = re.sub(r"(?<=\d)\.(?=\d)", ",", texte_brut(m[1])) if m else ""
+        volume = volume if re.search(r"[a-zà-ÿ]{2}", volume, re.I) else ""  # « 1 » seul ne dit rien
         fiches.append(_fiche_blf(attr["title"], attr["date"], _STATUTS.get(attr.get("status"), "revendiquee"),
-                                 donnees, attr.get("subcontractor", ""), "sensitive" in attr.get("category", ""), liens))
+                                 donnees, attr.get("subcontractor", ""), "sensitive" in attr.get("category", ""), liens, volume))
     if not fiches:
         raise ValueError("aucune fuite trouvée : la page a changé de structure")
     return fiches
