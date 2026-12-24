@@ -160,16 +160,26 @@ Le profil se règle une fois à l'installation et peut être ajusté à tout mom
 
 ## Dashboard
 
-L'interface web où consulter la veille filtrée :
+L'interface web où consulter la veille filtrée, en thème sombre ou clair.
+
+![Page d'accueil du dashboard : frise des incidents et dernières fuites sensibles](assets/dashboard.png)
+
+Une couleur par type d'incident : **vert** pour une fuite, **vert clair** (vert foncé en thème clair) pour une fuite via un prestataire, **rouge** pour un rançongiciel revendiqué.
 
 - **en direct** : les nouvelles fiches apparaissent sans recharger la page (Server-Sent Events) ;
+- **frise des 60 derniers jours** : un carré par incident, cliquable pour ouvrir sa fiche ; un carré percé signale des données sensibles ;
+- **dernières fuites de données sensibles** mises en avant ;
 - **fil des incidents** par jour : fuites, rançongiciels et presse, avec statut (confirmée, revendiquée, non vérifiée), données touchées et lien vers la source ;
 - **filtres** : France ou monde, type, période, statut, données sensibles, secteur bancaire ;
 - **recherche** par organisation, sous-traitant, groupe ou type de donnée ;
 - **chiffres clés** : fuites par mois, données les plus touchées, groupes de rançongiciel actifs ;
-- **page Analyse** : évolution par mois ou par semaine de la fréquence, du type d'incident et des secteurs, avec des constats calculés sur les chiffres ;
+- **page Analyse** : évolution par mois ou par semaine de la fréquence, du type d'incident et des secteurs, prestataires à l'origine de plusieurs fuites, et constats calculés sur les chiffres ;
 - **fiche explicative** par incident : présentation de l'organisation et de son prestataire, types de données, volume, notification à la CNIL et plainte (avec la phrase citée et son lien), sociétés potentiellement touchées et leur rôle probable, risques, points à vérifier pour le DPO (RGPD, DORA), presse et sources ;
 - **état des sources**, pour repérer un flux en panne.
+
+![Page Analyse : incidents par mois et par type](assets/analyse.png)
+
+Les graphiques utilisent [D3](https://d3js.org). D3 et les polices (Familjen Grotesk, Public Sans) sont inclus dans le projet avec leurs licences : le navigateur ne charge rien depuis Internet.
 
 ---
 
