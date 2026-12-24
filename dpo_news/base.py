@@ -158,6 +158,18 @@ class Base:
         return [dict(a, directe=True) for m in motifs[:1] for a in articles if m.search(ascii_(a["titre"]))][:6] or \
                [dict(a) for m in motifs[1:] for a in articles if m.search(ascii_(a["titre"]))][:6]
 
+    @staticmethod
+    def _confirmees(france):
+        # Have I Been Pwned reprend des fuites françaises déjà recensées : ne pas les compter deux fois.
+        return "genre='fuite' AND statut='confirmee'" + (" AND source='Bonjour la fuite'" if france else "")
+
+    def frise(self, france=True, jours=60):
+        """Un élément par incident, mêmes critères que les chiffres de `statistiques`."""
+        lignes = self.lire(f"""SELECT id, titre, jour, genre, via, groupe, sensible FROM fiches
+            WHERE (({self._confirmees(france)}) OR genre='rancon') {"AND pays='FR'" if france else ""} AND jour>? AND jour<=?
+            ORDER BY jour, genre, via<>'', titre""", (str(date.today() - timedelta(days=jours)), str(date.today())))
+        return [dict(r) for r in lignes]
+
     def statistiques(self, france=True):
         pays = "AND pays='FR'" if france else ""
         auj = date.today()
@@ -174,9 +186,7 @@ class Base:
         premier = self.lire("SELECT MIN(jour) j FROM fiches WHERE genre='rancon' AND pays<>'FR'")[0]["j"]
         partiel = premier if not france and premier and premier > str(auj - timedelta(days=60)) else None
 
-        fuite = "genre='fuite' AND statut='confirmee'"
-        if france:  # Have I Been Pwned reprend des fuites déjà recensées : ne pas les compter deux fois
-            fuite += " AND source='Bonjour la fuite'"
+        fuite = self._confirmees(france)
         # Douze mois glissants, mois sans fuite compris.
         mois, a, m = [], auj.year, auj.month
         for _ in range(12):

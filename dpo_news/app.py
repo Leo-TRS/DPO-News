@@ -62,6 +62,11 @@ def statistiques(france: bool = True):
     return base.statistiques(france)
 
 
+@app.get("/api/frise")
+def frise(france: bool = True):
+    return base.frise(france)
+
+
 @app.get("/api/analyse")
 def analyse(pas: Literal["mois", "semaine"] = "mois"):
     return evolution(base, pas)

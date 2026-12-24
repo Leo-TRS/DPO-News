@@ -12,7 +12,7 @@
 <body>
 <header class="entete">
   <div class="cadre">
-    <h1><a href="/"><img src="/assets/logo-dark.png" alt="DPO News"></a></h1>
+    <p class="logo"><a href="/"><img src="/assets/logo-dark.png" alt="DPO News"></a></p>
     <nav aria-label="Pages"><a href="/" aria-current="page">Fil</a><a href="/analyse">Analyse</a></nav>
     <p id="direct" class="direct" role="status"><span class="voyant"></span><span id="direct-texte">Connexion…</span></p>
     <div class="segment" role="group" aria-label="Périmètre">
@@ -23,13 +23,15 @@
   </div>
 </header>
 
-<div class="bandeau">
-  <section class="cadre indicateurs" id="indicateurs" aria-label="Chiffres des 30 derniers jours"></section>
-</div>
-
 <main class="cadre">
+  <section class="ouverture" aria-labelledby="titre">
+    <h1 id="titre">Fuites de données et cyberattaques</h1>
+    <p id="resume" class="resume"></p>
+    <div id="frise" class="graphe frise"></div>
+    <ul id="legende" class="legendes"></ul>
+  </section>
   <section class="retenir" id="retenir" aria-labelledby="retenir-titre" hidden>
-    <h2 id="retenir-titre">À retenir : les dernières fuites les plus sensibles</h2>
+    <h2 id="retenir-titre">Dernières fuites de données sensibles</h2>
     <div id="retenir-cas"></div>
   </section>
   <div class="colonnes">
@@ -87,6 +89,7 @@
     <p>« Revendiquée » signifie qu'un attaquant affirme avoir touché l'organisation : ce n'est pas une preuve. Reportez-vous toujours à la source.</p>
   </footer>
 </main>
+<script src="/static/tiers/d3/d3.min.js"></script>
 <script src="/static/commun.js"></script>
 <script src="/static/app.js"></script>
 </body>

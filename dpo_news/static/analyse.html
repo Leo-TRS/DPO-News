@@ -28,22 +28,28 @@
   <div class="deux">
     <section>
       <h2>Fréquence et type d'incident</h2>
-      <p class="note" id="legende-types"></p>
+      <ul class="legendes" id="legende-types"></ul>
       <div id="types" class="graphe"></div>
       <details><summary>Voir les chiffres</summary><div class="defile" id="table-types"></div></details>
     </section>
     <section class="constats"><h2>Ce que montrent les chiffres</h2><div id="constats"></div></section>
   </div>
   <section>
+    <h2>Un prestataire, plusieurs organisations touchées</h2>
+    <p class="note">Prestataires à l'origine d'au moins deux fuites confirmées sur 12 mois. Un carré par organisation.</p>
+    <div id="prestataires"></div>
+  </section>
+  <section>
     <h2>Par secteur</h2>
     <p class="note" id="note-secteurs"></p>
-    <div id="secteurs" class="petits"></div>
+    <div id="secteurs" class="graphe"></div>
     <details><summary>Voir les chiffres</summary><div class="defile" id="table-secteurs"></div></details>
   </section>
   <footer>
     <p>Méthode : fuites confirmées recensées par Bonjour la fuite et victimes françaises revendiquées sur ransomware.live. Ces chiffres suivent ce qui est rendu public, pas toutes les attaques. Une hausse peut aussi venir d'un meilleur recensement, et un même incident peut apparaître dans les deux sources. Le secteur est déduit du nom de l'organisation ou fourni par ransomware.live.</p>
   </footer>
 </main>
+<script src="/static/tiers/d3/d3.min.js"></script>
 <script src="/static/commun.js"></script>
 <script src="/static/analyse.js"></script>
 </body>

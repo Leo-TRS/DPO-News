@@ -137,6 +137,8 @@ class Stockage(unittest.TestCase):
         self.assertEqual(s["fuites"], {"valeur": 1, "avant": 1})
         self.assertEqual(s["sensibles"]["valeur"], 1)
         self.assertEqual((len(s["mois"]), sum(m["n"] for m in s["mois"])), (12, 2))
+        # La frise montre exactement les incidents comptés dans les chiffres.
+        self.assertEqual([(f["titre"], f["sensible"]) for f in self.b.frise()], [("B", 0), ("A", 1)])
 
 
 class Analyse(unittest.TestCase):
@@ -155,6 +157,10 @@ class Analyse(unittest.TestCase):
             self.assertEqual({t["cle"]: sum(t["valeurs"]) for t in e["types"]}, {"directe": 8, "prestataire": 4, "rancon": 0})
             self.assertEqual([(s["nom"], sum(s["valeurs"])) for s in e["secteurs"]], [("Secteur public", 12)])
         self.assertEqual(analyse.periodes("mois", self.AUJ)[0], date(2025, 1, 1))
+
+    def test_prestataires(self):
+        p, = analyse.evolution(self.b, "mois", self.AUJ)["prestataires"]
+        self.assertEqual((p["nom"], [v["titre"] for v in p["victimes"]]), ("Yotpo", ["Mairie 0", "Mairie 1", "Mairie 2", "Mairie 3"]))
 
     def test_constats(self):
         texte = " ".join(c["texte"] for c in analyse.constats(self.b, self.AUJ))

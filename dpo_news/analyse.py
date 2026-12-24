@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 TYPES = [("directe", "Fuite chez l'organisation"), ("prestataire", "Fuite via un prestataire"), ("rancon", "Rançongiciel revendiqué")]
-INCIDENTS = """SELECT jour, genre, via, groupe, secteur, sensible, titre FROM fiches
+INCIDENTS = """SELECT id, jour, genre, via, groupe, secteur, sensible, titre FROM fiches
     WHERE pays='FR' AND jour>=? AND ((genre='fuite' AND statut='confirmee' AND source='Bonjour la fuite') OR genre='rancon')"""
 
 
@@ -44,8 +44,18 @@ def evolution(base, pas="mois", auj=None):
         "types": [{"cle": c, "nom": n, "valeurs": types[c]} for c, n in TYPES],
         "secteurs": [{"nom": n, "valeurs": v} for n, v in classes],
         "total": total, "sans_secteur": sans_secteur,
-        "constats": constats(base, auj),
+        "constats": constats(base, auj), "prestataires": prestataires(base, auj),
     }
+
+
+def prestataires(base, auj):
+    """Prestataires à l'origine d'au moins deux fuites sur douze mois, avec les organisations touchées."""
+    touchees = {}
+    for f in base.lire(INCIDENTS, (str(auj - timedelta(days=364)),)):
+        if type_incident(f) == "prestataire":
+            touchees.setdefault(f["via"], {})[f["titre"]] = {"id": f["id"], "titre": f["titre"], "jour": f["jour"]}
+    listes = [{"nom": n, "victimes": sorted(v.values(), key=lambda x: (x["jour"], x["titre"]), reverse=True)} for n, v in touchees.items() if len(v) > 1]
+    return sorted(listes, key=lambda p: (-len(p["victimes"]), p["nom"]))[:8]
 
 
 def _pct(a, b):

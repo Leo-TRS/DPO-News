@@ -76,7 +76,7 @@ function afficher(f) {
   if (f.via) presenter(quiVia, f.id, true);
   api("precisions", { id: f.id }).catch(() => ({ lues: 0 })).then(p => connu.replaceChildren(savoir(f, p), remarque(f, p)));
   const page = [
-    el("p", "surtitre", e.date, " · ", GENRES[f.genre], " · ", el("span", `statut ${f.statut}`, STATUTS[f.statut])),
+    el("p", "surtitre", `${GENRES[f.genre]}, ${e.date}`, " ", el("span", `statut ${f.statut}`, STATUTS[f.statut])),
     el("div", "tete", icone(f), el("h1", "", f.titre)),
     el("p", "chapo", accroche, " ", el("strong", "", suite.join(" "))),
     section(intitule(f.titre), qui),
